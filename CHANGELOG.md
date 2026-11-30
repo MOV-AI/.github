@@ -3,6 +3,21 @@
 
 All notable changes to this repository will be documented in this file.
 
+## [v3] - 2026-11-30
+### Added
+- `ros-workflow.yml`: `wheel_packages` input, the Python wheels to build and publish: `all` (default, every ROS package with a `setup.py`), a comma-separated list of package directories relative to the repository root (for example `movai_task_manager,src/foo`), or `''` for none. A listed directory without a `setup.py` fails the build (BP-1858).
+
+### Changed
+- N/A
+
+### Fixed
+- `ros-workflow.yml`: wheels of ROS packages more than one directory below the repository root are copied to the root `artifacts/` folder, so they are now published (BP-1858).
+
+### Removed
+- N/A
+
+---
+
 ## [v3] - 2026-11-18
 ### Added
 - N/A
