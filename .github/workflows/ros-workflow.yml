@@ -98,6 +98,12 @@ on:
         required: false
         type: string
         default: "true"
+      wheel_packages:
+        required: false
+        type: string
+        default: 'all'
+        description: >-
+          Which Python wheels to build and publish to PyPI Experimental (and PyPI Integration on deploy): 'all' (every ROS package with a setup.py) or a comma-separated list of package directories relative to the repository root, e.g. 'movai_task_manager,src/foo'; '' builds none.
 
     secrets:
       auto_commit_user:
@@ -345,10 +351,51 @@ jobs:
     - name: Build Python wheels
       if: steps.check_setup.outputs.setup_found == 'true'
       shell: bash
+      env:
+        WHEEL_PACKAGES: ${{ inputs.wheel_packages }}
       run: |
         export _PYTHON_BUILD_WHEEL_PKG=1
+        ARTIFACTS_DIR="$(pwd)/artifacts"
+
+        # Resolve the selection: 'all', or a comma-separated list of package directories (one per line)
+        if [ "$WHEEL_PACKAGES" = "all" ]; then
+          SELECTED=""
+        else
+          SELECTED=""
+          IFS=',' read -ra entries <<< "$WHEEL_PACKAGES"
+          for entry in "${entries[@]}"; do
+            # Trim surrounding whitespace, a leading "./" and trailing "/"
+            entry="${entry#"${entry%%[![:space:]]*}"}"
+            entry="${entry%"${entry##*[![:space:]]}"}"
+            entry="${entry#./}"
+            entry="${entry%/}"
+            [ -n "$entry" ] && SELECTED+="$entry"$'\n'
+          done
+          SELECTED="${SELECTED%$'\n'}"
+          if [ -z "$SELECTED" ]; then
+            echo "wheel_packages is empty, skipping wheel building"
+            exit 0
+          fi
+          echo "Selected wheel packages:"
+          echo "$SELECTED"
+          # Fail on entries without a setup.py, so typos do not silently skip a wheel
+          while read -r wanted; do
+            if [ ! -f "./$wanted/setup.py" ]; then
+              echo "::error::wheel_packages entry '$wanted' has no setup.py (paths are relative to the repository root)"
+              exit 1
+            fi
+          done <<< "$SELECTED"
+        fi
+
         find . -type f -name "setup.py" ! -path '*/.git/*' ! -path '*/.github/*' | while read -r setup_file; do
           pkg_dir=$(dirname "$setup_file")
+          rel_dir="${pkg_dir#./}"
+
+          if [ -n "$SELECTED" ] && ! grep -Fxq "$rel_dir" <<< "$SELECTED"; then
+            echo "Skipping wheel for $rel_dir (not in wheel_packages)"
+            continue
+          fi
+
           echo "Building wheel for: $pkg_dir"
 
           # Check if this is a ROS package (has package.xml)
@@ -362,8 +409,8 @@ jobs:
             # Check if build was successful
             if [ ${PIPESTATUS[0]} -eq 0 ]; then
               if [ -d "dist" ]; then
-                mkdir -p "../artifacts"
-                cp dist/*.whl "../artifacts/" || echo "No wheels found in dist directory"
+                mkdir -p "$ARTIFACTS_DIR"
+                cp dist/*.whl "$ARTIFACTS_DIR/" || echo "No wheels found in dist directory"
                 echo "Successfully built wheels for $pkg_dir"
               fi
             else
