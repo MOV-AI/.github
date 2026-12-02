@@ -334,22 +334,7 @@ jobs:
         export MOVAI_OUTPUT_DIR="$(pwd)/artifacts"
         mobros pack --workspace="$(pwd)" --mode ${{ matrix.build_mode }}
 
-    - name: Check for Python packages
-      id: check_setup
-      shell: bash
-      run: |
-        echo "Searching for Python packages with setup.py..."
-        # Find all directories with setup.py files (excluding .git and .github directories)
-        if find . -type f -name "setup.py" ! -path '*/.git/*' ! -path '*/.github/*' | grep -q .; then
-          echo "setup_found=true" >> "$GITHUB_OUTPUT"
-          echo "✓ Found setup.py file(s), will proceed with wheel building"
-        else
-          echo "setup_found=false" >> "$GITHUB_OUTPUT"
-          echo "No setup.py files found, skipping wheel building"
-        fi
-
     - name: Build Python wheels
-      if: steps.check_setup.outputs.setup_found == 'true'
       shell: bash
       env:
         WHEEL_PACKAGES: ${{ inputs.wheel_packages }}
