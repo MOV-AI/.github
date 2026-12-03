@@ -95,7 +95,7 @@ Builds, packages, and publishes ROS packages (Debian distributions) for the MOV.
 | `FLOW_INITIATOR_TAG` | string | `4.10.1.1` | Docker image tag for Flow Initiator (ROS 1 static analysis) |
 | `INSTALL_CONFLICT_HANDLING` | string | `` | Additional packages to pass for handling installation conflicts |
 | `handle_submodules_on_deploy` | string | `true` | Whether to recursively update Git submodules during deployment |
-| `wheel_packages` | string | `all` | Python wheels to build and publish to PyPI Experimental (and PyPI Integration on deploy): `all` (every ROS package with a `setup.py`), a comma-separated list of package directories relative to the repository root (e.g. `movai_task_manager,src/foo`), or `''` to build none |
+| `wheel_packages` | string | `all` | Python wheels to build and publish to PyPI Experimental (and PyPI Integration on deploy): `all` (every ROS package, i.e. directory with a `package.xml`, that has a `setup.py`), a comma-separated list of directories with a `setup.py`, relative to the repository root (e.g. `movai_task_manager,src/foo`; no `package.xml` needed), or `''` to build none |
 | `propagate_to_projects` | boolean | `false` | Whether to propagate the release to dependent projects |
 | `run_catkin_tests` | boolean | `true` | Whether to run catkin tests during build (ROS 1 only) |
 | `cluster` | string | `mary` | Cluster name for stack tests |

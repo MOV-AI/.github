@@ -103,7 +103,7 @@ on:
         type: string
         default: 'all'
         description: >-
-          Which Python wheels to build and publish to PyPI Experimental (and PyPI Integration on deploy): 'all' (every ROS package with a setup.py) or a comma-separated list of package directories relative to the repository root, e.g. 'movai_task_manager,src/foo'; '' builds none.
+          Which Python wheels to build and publish to PyPI Experimental (and PyPI Integration on deploy): 'all' (every ROS package, i.e. directory with a package.xml, that has a setup.py) or a comma-separated list of directories with a setup.py, relative to the repository root, e.g. 'movai_task_manager,src/foo' (no package.xml needed); '' builds none.
 
     secrets:
       auto_commit_user:
@@ -370,7 +370,7 @@ jobs:
         ARTIFACTS_DIR="$(pwd)/artifacts"
 
         for pkg_dir in $PACKAGES; do
-          echo "Building wheel for ROS package at: $pkg_dir"
+          echo "Building wheel for: $pkg_dir"
           (cd "$pkg_dir" && python3 -m build --wheel --no-isolation --outdir "$ARTIFACTS_DIR")
         done
 
