@@ -371,23 +371,7 @@ jobs:
 
         for pkg_dir in $PACKAGES; do
           echo "Building wheel for ROS package at: $pkg_dir"
-          pushd "$pkg_dir" > /dev/null
-
-          # Build the wheel
-          python3 -m build --wheel --no-isolation 2>&1 | tee build.log
-
-          # Check if build was successful
-          if [ ${PIPESTATUS[0]} -eq 0 ]; then
-            if [ -d "dist" ]; then
-              mkdir -p "$ARTIFACTS_DIR"
-              cp dist/*.whl "$ARTIFACTS_DIR/" || echo "No wheels found in dist directory"
-              echo "Successfully built wheels for $pkg_dir"
-            fi
-          else
-            echo "Failed to build wheel for $pkg_dir"
-          fi
-
-          popd > /dev/null
+          (cd "$pkg_dir" && python3 -m build --wheel --no-isolation --outdir "$ARTIFACTS_DIR")
         done
 
     - name: Run Catkin tests
