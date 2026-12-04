@@ -2403,6 +2403,19 @@ jobs:
           name: ${{ needs.Validate-boostrap-configs.outputs.pr_prefix }}raised_meta
           path: platform_configs
 
+      # A re-run of an old attempt reuses its raised version; if a newer run already released it, stop before overwriting its image tags.
+      - name: Check version is not already released
+        if: ${{ inputs.is_nightly_run == false && github.event_name != 'pull_request' }}
+        shell: bash
+        run: |
+          version=$(tr -d '[:space:]' < platform_configs/product.version)
+          if gh release view "$version" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::Release $version already exists (published by a newer run). This run is stale; its commit is already part of $version or later. Re-run from the latest push instead."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.gh_token }}
+
       - name: unstash manifest
         if: ${{ inputs.is_nightly_run == false && github.event_name != 'pull_request' }}
         uses: actions/download-artifact@v8
