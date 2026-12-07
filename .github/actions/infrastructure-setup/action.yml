@@ -56,6 +56,10 @@ inputs:
     description: 'Prefix used for the VM names and the Terraform state key'
     required: false
     default: 'sanity'
+  enable_gpu:
+    description: "'true' installs nvidia-container-toolkit and checks the GPU on the VM (not on hel0/hel1). 'false' skips it, for VMs created without GPU passthrough"
+    required: false
+    default: 'true'
   ci_integration_scripts_version:
     description: 'CI Integration Scripts version (ci-tools image tag)'
     required: false
@@ -406,7 +410,7 @@ runs:
 
     - name: Detect and setup Nvidia support
       shell: bash
-      if: ${{ inputs.cluster_node != 'hel0' && inputs.cluster_node != 'hel1' }}
+      if: ${{ inputs.enable_gpu == 'true' && inputs.cluster_node != 'hel0' && inputs.cluster_node != 'hel1' }}
       run: |
         ssh ${{ steps.infra_outputs.outputs.ssh_connect_string }} -i ~/.ssh/ci_priv_key.pem -o StrictHostKeyChecking=no '
             set -euo pipefail
