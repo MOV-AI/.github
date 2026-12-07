@@ -27,7 +27,7 @@ inputs:
   provision_infra_version:
     description: 'Provision infrastructure version'
     required: false
-    default: '2.2.0-3'
+    default: '2.2.1-2'
   provision_infra_env_repo:
     description: 'Provision infrastructure environment repository name'
     required: false
@@ -340,18 +340,28 @@ runs:
         count=0
         while [ $count -lt $attempts ]; do
           terraform init -backend-config="key=${{ inputs.cluster_node }}-${{ steps.infra_names.outputs.name_prefix }}-${{ steps.infra_names.outputs.simul_prefix }}.tfstate"
-          terraform destroy -auto-approve $var_file_arg -var-file=input.tfvars
-          exit_status=$?
+          # bash -e: keep a failed destroy from ending the step before the retry
+          terraform destroy -auto-approve $var_file_arg -var-file=input.tfvars && exit_status=0 || exit_status=$?
           if [ $exit_status -eq 0 ]; then
             break
           elif [ $exit_status -eq 1 ]; then
-            ((count++))
+            count=$((count + 1))
             echo "Retrying Terraform destroy (attempt $count)..."
           else
             echo "Terraform destroy failed with exit status ${exit_status:-unknown}. Exiting..."
             exit ${exit_status:-1}
           fi
         done
+        if [ $count -ge $attempts ]; then
+          echo "Terraform destroy failed after $attempts attempts; keeping the state for manual cleanup."
+          exit 1
+        fi
+        # Destroy succeeded: drop the now-empty state so leftovers in S3 always mean leaked VMs.
+        if [ -z "$(terraform state list)" ]; then
+          aws s3 rm "s3://movai.terraform/${{ inputs.cluster_node }}-${{ steps.infra_names.outputs.name_prefix }}-${{ steps.infra_names.outputs.simul_prefix }}.tfstate" || echo "::warning::Could not delete the empty state ${{ inputs.cluster_node }}-${{ steps.infra_names.outputs.name_prefix }}-${{ steps.infra_names.outputs.simul_prefix }}.tfstate"
+        else
+          echo "State still lists resources after destroy:"; terraform state list; exit 1
+        fi
 
     - name: Set teardown status
       id: teardown_status
