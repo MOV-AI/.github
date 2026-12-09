@@ -176,6 +176,7 @@ Keep those stages in the consuming repository.
 | `test_filter` | string | - | A cargo-nextest filter expression appended to the unit run, e.g. `not test(regression)`. This is the nextest equivalent of `cargo test -- --skip <pattern>`; nextest has no `--skip`, it filters by expression |
 | `component_tests` | boolean | `false` | Run a second pass over `tests/` with a longer slow-test timeout. Requires a Docker daemon |
 | `component_test_filters` | string | `{}` | JSON object of cargo-nextest filter expressions for the component pass, keyed by working directory, e.g. `{"backend": "not binary(needs_a_local_image)"}`, to leave out one suite a hosted runner cannot run while every other `tests/` target still runs. Per directory because nextest rejects a binary or package matcher that matches nothing in the crate; a directory with no entry runs unfiltered |
+| `registry` | string | - | Container registry to log in to before the tests, e.g. `registry.cloud.mov.ai`, for tests that pull private images through Testcontainers. Needs the `registry_user` and `registry_password` secrets. Empty: no login |
 | `component_test_threads` | number | `2` | Concurrency for the component pass. Several database containers plus an identity provider will exhaust a 4 GB hosted runner at full parallelism |
 | `install_protoc` | boolean | `false` | Install `protobuf-compiler` from apt. Leave `false` when `build.rs` uses `protoc-bin-vendored` |
 | `system_packages` | string | - | Space-separated apt packages the build needs, e.g. `libssl-dev pkg-config`. Only the missing ones are installed, with `sudo`. Hosted images carry most; self-hosted runners may not |
@@ -189,6 +190,7 @@ Keep those stages in the consuming repository.
 
 **Optional Secrets:**
 - `sonar_token`: SonarCloud token. Required when `sonar` is enabled.
+- `registry_user`, `registry_password`: login for `registry`. Required when `registry` is set.
 
 **Workflow Stages:**
 
@@ -197,13 +199,14 @@ Job `rust`, one matrix leg per entry in `working_directories`, all run in that d
 1. **Checkout**
 2. **Install protoc and system packages**: `protobuf-compiler` only when `install_protoc` is enabled, then the packages of `system_packages` that are not installed yet
 3. **Setup toolchain**: Installs whatever `rust-toolchain.toml` declares and restores the cargo cache for that directory
-4. **Format**: `cargo fmt --all --check`
-5. **Clippy**: Uploads SARIF to code scanning, one category per leg; blocking or advisory per `clippy_blocking`
-6. **Unit tests**: Coverage over `--lib --bins` by default, narrowed to the targets the crate has (a binary-only crate gets `--bins`). A crate with no unit tests passes with a warning
-7. **Doc tests**: Skipped for a crate with no library target
-8. **Component tests**: Second coverage pass over `tests/` when enabled
-9. **Coverage artifact**: `rust-coverage-<dir>`
-10. **Result**: `rust-result-<dir>`, a small JSON with each step's outcome, nextest's test counts, the names of failing tests and the line coverage
+4. **Registry login**: only when `registry` is set; logged out again when the job ends
+5. **Format**: `cargo fmt --all --check`
+6. **Clippy**: Uploads SARIF to code scanning, one category per leg; blocking or advisory per `clippy_blocking`
+7. **Unit tests**: Coverage over `--lib --bins` by default, narrowed to the targets the crate has (a binary-only crate gets `--bins`). A crate with no unit tests passes with a warning
+8. **Doc tests**: Skipped for a crate with no library target
+9. **Component tests**: Second coverage pass over `tests/` when enabled
+10. **Coverage artifact**: `rust-coverage-<dir>`
+11. **Result**: `rust-result-<dir>`, a small JSON with each step's outcome, nextest's test counts, the names of failing tests and the line coverage
 
 The test steps still run when formatting fails, so one push reports every problem.
 
