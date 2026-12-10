@@ -17,6 +17,7 @@ MAX_PER_NODE=1
 NAME_PREFIX="studio-"
 RESERVE_MEM_MB=0
 CPU_OVERCOMMIT=2
+GPU=false
 JSON=false
 
 usage() {
@@ -30,12 +31,14 @@ Options:
   --nodes LIST              Comma-separated candidate nodes of this cluster, in priority order (ties go to the first)
   --mem-mb N                Memory the VM needs (MiB)
   --cores N                 Cores the VM needs
-  --max-per-node N          Skip a node already holding N VMs named with the prefix, any status (default: 1)
-  --name-prefix P           VM name prefix counted by --max-per-node (default: studio-)
-  --reserve-mem-mb N        Memory kept free on a node whose GPU is free (default: 0)
+  --max-per-node N          Skip a node already holding N VMs named with a prefix, any status (default: 1)
+  --name-prefix P,Q         Comma list of VM name prefixes counted by --max-per-node (default: studio-)
+  --reserve-mem-mb N        Memory kept free on a node whose GPU is not busy (default: 0)
+  --gpu                     Select only a node whose GPU is free (no running VM with a hostpci device)
   --cpu-overcommit N        Cores per physical core that VMs may be assigned (default: 2)
   --json                    Print {"node","free_mem_mb","free_cores"} instead of the node name
   -v, --verbose, --debug    Print one line per node on stderr: node | free_mem_mb | free_cores | studio_vms | gpu_busy | verdict
+                            gpu_busy is true, false or unknown (a VM config could not be read)
   -k, --insecure            Disable SSL certificate verification (default: false)
   --secure                  Enable SSL certificate verification
   -h, --help                Show this help message
@@ -53,6 +56,7 @@ while [[ $# -gt 0 ]]; do
     --max-per-node)     MAX_PER_NODE="$2"; shift 2 ;;
     --name-prefix)      NAME_PREFIX="$2"; shift 2 ;;
     --reserve-mem-mb)   RESERVE_MEM_MB="$2"; shift 2 ;;
+    --gpu)              GPU=true; shift ;;
     --cpu-overcommit)   CPU_OVERCOMMIT="$2"; shift 2 ;;
     --json)             JSON=true; shift ;;
     -v|--verbose|-d|--debug) VERBOSE="true"; shift ;;
@@ -118,16 +122,21 @@ if ! jq -e '.data | type == "array"' <<<"$RESOURCES_JSON" >/dev/null 2>&1; then
   exit 1
 fi
 
-# gpu_busy <node>: a running VM on the node has a hostpci device (same check as select_gpu_free_node.sh)
-gpu_busy() {
-  local vmid
+# gpu_state <node>: true when a running VM on the node has a hostpci device (same check as select_gpu_free_node.sh),
+# unknown when a running VM's config cannot be read and none has one, false otherwise
+gpu_state() {
+  local vmid cfg state=false
   for vmid in $(jq -r --arg n "$1" '.data[] | select(.type == "qemu" and .node == $n and .status == "running") | .vmid' <<<"$RESOURCES_JSON"); do
-    if api_get "/nodes/$1/qemu/${vmid}/config" 2>/dev/null |
-      jq -e '.data // {} | keys | any(startswith("hostpci"))' >/dev/null 2>&1; then
-      return 0
+    if cfg=$(api_get "/nodes/$1/qemu/${vmid}/config" 2>/dev/null) && jq -e '.data | type == "object"' <<<"$cfg" >/dev/null 2>&1; then
+      if jq -e '.data | keys | any(startswith("hostpci"))' <<<"$cfg" >/dev/null 2>&1; then
+        echo true
+        return 0
+      fi
+    else
+      state=unknown
     fi
   done
-  return 1
+  echo "$state"
 }
 
 best_node="" best_mem=-1 best_cores=0
@@ -135,32 +144,34 @@ IFS=',' read -ra candidates <<<"$NODES"
 for node in "${candidates[@]}"; do
   # free_mem_mb free_cores studio_vms, or nothing when the node is offline or not in the cluster
   read -r free_mem free_cores studio_vms < <(jq -r --arg n "$node" --arg p "$NAME_PREFIX" --argjson oc "$CPU_OVERCOMMIT" '
-    [.data[] | select(.type == "node" and .node == $n and .status == "online")][0] as $nd
+    ($p | split(",")) as $ps
+    | [.data[] | select(.type == "node" and .node == $n and .status == "online")][0] as $nd
     | if $nd == null then empty else
         [.data[] | select(.type == "qemu" and .node == $n)] as $vms
         | [$vms[] | select(.status == "running")] as $run
         | [ ((($nd.maxmem // 0) - ([$run[].maxmem // 0] | add // 0)) / 1048576 | floor),
             (($nd.maxcpu // 0) * $oc - ([$run[].maxcpu // 0] | add // 0)),
-            ([$vms[] | select((.name // "") | startswith($p))] | length) ] | @tsv
+            ([$vms[] | (.name // "") as $nm | select($ps | any(. as $x | $nm | startswith($x)))] | length) ] | @tsv
       end' <<<"$RESOURCES_JSON") || true
 
   if [[ -z "${free_mem:-}" ]]; then
     [[ "$VERBOSE" == true ]] && echo "$node | - | - | - | - | offline" >&2
     continue
   fi
-  busy=false
-  avail=$((free_mem - RESERVE_MEM_MB))
-  if gpu_busy "$node"; then busy=true; avail=$free_mem; fi
+  gpu=""
+  if [[ "$GPU" == true || "$RESERVE_MEM_MB" -gt 0 || "$VERBOSE" == true ]]; then gpu=$(gpu_state "$node"); fi
+  if [[ "$gpu" == true ]]; then avail=$free_mem; else avail=$((free_mem - RESERVE_MEM_MB)); fi
 
   if (( studio_vms >= MAX_PER_NODE )); then verdict=at-cap
+  elif [[ "$GPU" == true && ( "$gpu" == true || "$gpu" == unknown ) ]]; then verdict="gpu-busy"
   elif (( avail < MEM_MB )); then verdict=no-memory
   elif (( free_cores < CORES )); then verdict=no-cpu
   else
     verdict=fits
     if (( avail > best_mem )); then best_node=$node best_mem=$avail best_cores=$free_cores; fi
   fi
-  [[ "$VERBOSE" == true ]] && echo "$node | $free_mem | $free_cores | $studio_vms | $busy | $verdict" >&2
-  unset free_mem free_cores studio_vms
+  [[ "$VERBOSE" == true ]] && echo "$node | $free_mem | $free_cores | $studio_vms | $gpu | $verdict" >&2
+  unset free_mem free_cores studio_vms gpu
 done
 
 if [[ -z "$best_node" ]]; then

@@ -94,12 +94,16 @@ bash select_free_node.sh -H https://marvin.mov.ai:8006 -u "$USER" -p "$PASSWORD"
   --max-per-node 1 --name-prefix studio- --reserve-mem-mb 51200 --json -v
 ```
 
-- A node is skipped when it is offline, when it already holds `--max-per-node` VMs whose name starts with
-  `--name-prefix` (any status, so a leftover VM blocks it), or when the VM does not fit.
-- `--reserve-mem-mb` is kept free only on a node whose GPU is free (no running VM with a `hostpci` device), so a GPU
-  VM can still start there.
+- A node is skipped when it is offline, when it already holds `--max-per-node` VMs whose name starts with any prefix
+  of `--name-prefix` (a comma list such as `sanity-,studio-`; any status, so a leftover VM blocks it), when its GPU is
+  busy and `--gpu` is set, or when the VM does not fit.
+- The GPU is busy when a running VM has a `hostpci` device. `--gpu` selects only a node whose GPU is free, for a GPU
+  VM. `--reserve-mem-mb` is kept free on every node except one whose GPU is busy, so a GPU VM can still start there.
+- The GPU state is `unknown` when a running VM's config cannot be read: with `--gpu` that node is busy, with the
+  reserve the reserve applies. The config is read only for `--gpu`, a non-zero reserve or `-v`.
 - Cores may be overcommitted (`--cpu-overcommit`, default 2); memory is not.
 - Output: the node name, or with `--json` one line `{"node":…,"free_mem_mb":…,"free_cores":…}`. Exit 1 when no node
   fits or the API fails. `-v` prints one line per node on stderr:
-  `node | free_mem_mb | free_cores | studio_vms | gpu_busy | verdict`.
+  `node | free_mem_mb | free_cores | studio_vms | gpu_busy | verdict`, where `gpu_busy` is `true`, `false` or `unknown`
+  and the verdict is `at-cap`, `gpu-busy`, `no-memory`, `no-cpu`, `fits` or `offline`.
 - Tests: `bats .github/scripts/tests/select_free_node.bats` (curl stubbed, recorded `/cluster/resources`).
