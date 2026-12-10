@@ -3,6 +3,21 @@
 
 All notable changes to this repository will be documented in this file.
 
+## [v3] - 2026-12-09
+### Added
+- `rust-test-workflow.yml`: `registry` input and `registry_user` / `registry_password` secrets. When `registry` is set, the `rust` job logs in to it before the tests, so Testcontainers can pull private images (MPP-429).
+
+### Changed
+- N/A
+
+### Fixed
+- N/A
+
+### Removed
+- N/A
+
+---
+
 ## [v3] - 2026-11-30
 ### Added
 - `ros-workflow.yml`: `wheel_packages` input, the Python wheels to build and publish: `all` (default, every ROS package with a `setup.py`), a comma-separated list of package directories relative to the repository root (for example `movai_task_manager,src/foo`), or `''` for none. A listed directory without a `setup.py` fails the build (BP-1858).
@@ -23,6 +38,7 @@ All notable changes to this repository will be documented in this file.
 - N/A
 
 ### Changed
+- `infra-recreation.yml`: the Metaplanner (MPP) runners also get `libssl-dev` and `pkg-config` from cloud-init, which the Rust builds need, so the nightly rebuild no longer leaves them to the first job of the day (MPP-346).
 - `rust-test-workflow.yml`: on a self-hosted runner, the `rust` and `sonar` jobs put `~/.cargo/bin` on PATH when rustup is already there, so setup-rust-toolchain uses it instead of downloading the rustup installer on every job (MPP-346).
 
 ### Fixed
