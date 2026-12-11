@@ -58,9 +58,11 @@ runs:
 
     - name: Attach CycloneDX SBOM as Harbor accessory
       shell: bash
+      # oras rejects absolute file paths, so attach from runner.temp with the bare filename
+      working-directory: ${{ runner.temp }}
       env:
         SUBJECT_REF: ${{ steps.resolve_subject.outputs.subject_ref }}
-        SBOM_FILE: ${{ runner.temp }}/${{ inputs.sbom_file }}
+        SBOM_FILE: ${{ inputs.sbom_file }}
       run: |
         set -e -o pipefail
 
