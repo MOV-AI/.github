@@ -50,7 +50,8 @@ runs:
       with:
         image: ${{ steps.resolve_subject.outputs.subject_ref }}
         format: cyclonedx-json
-        output-file: ${{ inputs.sbom_file }}
+        # runner.temp: workspace may hold root-owned files from container jobs on self-hosted runners
+        output-file: ${{ runner.temp }}/${{ inputs.sbom_file }}
 
     - name: Set up ORAS
       uses: oras-project/setup-oras@v2
@@ -59,7 +60,7 @@ runs:
       shell: bash
       env:
         SUBJECT_REF: ${{ steps.resolve_subject.outputs.subject_ref }}
-        SBOM_FILE: ${{ inputs.sbom_file }}
+        SBOM_FILE: ${{ runner.temp }}/${{ inputs.sbom_file }}
       run: |
         set -e -o pipefail
 
@@ -78,4 +79,4 @@ runs:
       uses: actions/upload-artifact@v7
       with:
         name: ${{ inputs.artifact_name }}
-        path: ${{ inputs.sbom_file }}
+        path: ${{ runner.temp }}/${{ inputs.sbom_file }}
