@@ -56,6 +56,14 @@ inputs:
     description: 'Prefix used for the VM names and the Terraform state key'
     required: false
     default: 'sanity'
+  vm_name:
+    description: 'Exact VM and state name, used instead of the composed name (63 characters or less, no node is appended). Empty derives it from the inputs above'
+    required: false
+    default: ''
+  vm_tags:
+    description: 'Comma list of Proxmox tags for the VM (replaces the default ip-fleet tag). Empty keeps the default'
+    required: false
+    default: ''
   ci_integration_scripts_version:
     description: 'CI Integration Scripts version (ci-tools image tag)'
     required: false
@@ -171,51 +179,16 @@ runs:
       id: infra_names
       shell: bash
       env:
+        NAME_PREFIX: ${{ inputs.name_prefix }}
+        PLATFORM_REPO: ${{ inputs.platform_repo }}
+        PLATFORM_VERSION: ${{ inputs.platform_version }}
+        PROJECT_REPO: ${{ inputs.project_repo }}
+        PROJECT_VERSION: ${{ inputs.project_version }}
+        CLUSTER_NODE: ${{ inputs.cluster_node }}
         FLEET_PEER_NAME_PREFIX: ${{ inputs.fleet_peer_name_prefix }}
+        VM_NAME: ${{ inputs.vm_name }}
       run: |
-        sanitize() {
-          echo "$1" | sed 's/\./-/g' | sed 's/\//-/g' | sed 's/_/-/g' | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g' | sed 's/-\{2,\}/-/g' | sed 's/^-//;s/-$//'
-        }
-
-        platform_version="$(sanitize "${{ inputs.platform_version }}")"
-        project_version="$(sanitize "${{ inputs.project_version }}")"
-        cluster_node="$(sanitize "${{ inputs.cluster_node }}")"
-        platform_repo_raw="$(echo "${{ inputs.platform_repo }}" | tr '[:upper:]' '[:lower:]' | xargs)"
-        project_repo_raw="$(echo "${{ inputs.project_repo }}" | tr '[:upper:]' '[:lower:]' | xargs)"
-
-        name_prefix="$(sanitize "${{ inputs.name_prefix }}")"
-        name_prefix="${name_prefix:-sanity}"
-        name_parts=("$name_prefix")
-
-        if [[ "$platform_repo_raw" != "none" ]]; then
-          name_parts+=("platform")
-          if [[ -n "$platform_version" && "$platform_version" != "none" ]]; then
-            name_parts+=("$platform_version")
-          fi
-        elif [[ "$project_repo_raw" != "none" ]]; then
-          name_parts+=("project")
-          if [[ -n "$project_version" && "$project_version" != "none" ]]; then
-            name_parts+=("$project_version")
-          fi
-        fi
-
-        name_parts+=("$cluster_node")
-        local_manager_prefix="$(printf '%s-' "${name_parts[@]}" | sed 's/-$//')"
-        local_manager_prefix="${local_manager_prefix:0:63}"
-        local_manager_prefix="$(echo "$local_manager_prefix" | sed 's/^-//;s/-$//')"
-        echo "$local_manager_prefix"
-        echo "simul_prefix=${local_manager_prefix}" >> "$GITHUB_OUTPUT"
-        echo "name_prefix=${name_prefix}" >> "$GITHUB_OUTPUT"
-
-        # Peer names are <prefix><n> and share the 63 character limit, so leave room for the suffix and a number
-        peer_prefix="$(sanitize "$FLEET_PEER_NAME_PREFIX")"
-        peer_prefix="${peer_prefix:0:59}"
-        if [[ -z "$peer_prefix" ]]; then
-          peer_base="${local_manager_prefix:0:52}"
-          peer_prefix="${peer_base%-}-worker"
-        fi
-        echo "$peer_prefix"
-        echo "peer_prefix=${peer_prefix}" >> "$GITHUB_OUTPUT"
+        "$GITHUB_ACTION_PATH/../../scripts/infra_names.sh" >> "$GITHUB_OUTPUT"
 
     - name: Select Proxmox credentials
       id: select_proxmox_creds
@@ -292,6 +265,7 @@ runs:
         PROXMOX_VE_PASSWORD: ${{ steps.select_proxmox_creds.outputs.password }}
         FLEET_PEER_NR: ${{ inputs.fleet_peer_nr }}
         ENABLE_TRAEFIK_EXPOSURE: ${{ inputs.enable_traefik_exposure }}
+        VM_TAGS: ${{ inputs.vm_tags }}
       run: |
         peer_nr="$FLEET_PEER_NR"
         if ! [[ "$peer_nr" =~ ^[0-9]+$ ]]; then
@@ -316,6 +290,15 @@ runs:
         sudo chmod 700 ~/.ssh/
         echo "${{ inputs.ssh_private_key }}" > ~/.ssh/aws_slave.pem
         var_file_arg='-var-file=../${{ steps.infra_env_configs_setup.outputs.target_dir }}/${{ steps.select_proxmox_creds.outputs.group }}/${{ steps.select_proxmox_creds.outputs.tfvar }}'
+        tags_hcl=""
+        if [ -n "$VM_TAGS" ]; then
+          if ! [[ "$VM_TAGS" =~ ^[A-Za-z0-9_,-]+$ ]]; then
+            echo "::error::vm_tags must be a comma list of letters, digits, '-' and '_', got '$VM_TAGS'"
+            exit 1
+          fi
+          tags_hcl="$(echo "$VM_TAGS" | sed 's/[^,]\+/"&"/g')"
+        fi
+
         {
           echo "proxmox_host_list=[$node_list_str]"
           echo "fleet_peer_nr=\"${peer_nr}\""
@@ -323,7 +306,11 @@ runs:
           echo 'fleet_manager_name="${{ steps.infra_names.outputs.simul_prefix }}"'
           echo "fleet_peer_name_prefix=\"${{ steps.infra_names.outputs.peer_prefix }}\""
           echo "ip_list=[${ip_list_str}]"
-          echo 'tags=["ip-fleet"]'
+          if [ -n "$tags_hcl" ]; then
+            echo "tags = [${tags_hcl}]"
+          else
+            echo 'tags=["ip-fleet"]'
+          fi
           echo 'pool="IP-Temp-VMs"'
           echo "proxmox_ve_username=\"${PROXMOX_VE_USERNAME}\""
           echo "proxmox_ve_password=\"${PROXMOX_VE_PASSWORD}\""
