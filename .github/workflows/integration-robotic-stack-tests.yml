@@ -453,6 +453,8 @@ jobs:
         id: install
         shell: bash
         run: |
+          MOVAI_PWD="$(openssl rand -hex 16)"
+          echo "::add-mask::${MOVAI_PWD}"
           ssh ${{ steps.infra_outputs.outputs.ssh_connect_string }} -i ~/.ssh/ci_priv_key.pem -o StrictHostKeyChecking=no '
             set -e
 
@@ -501,7 +503,7 @@ jobs:
             chmod +x ./QuickStart_$(cat quickstart_version).bash
             ./QuickStart_$(cat quickstart_version).bash --apps $(cat movai_service_version) $CONFIG_FILE_NAME
             MOVAI_USER="ci"
-            MOVAI_PWD="4Iva6UHAQq9DGITj"
+            MOVAI_PWD="'"${MOVAI_PWD}"'"
             for robot in $(movai-cli robots list); do
               movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
               movai-cli set "$robot" orchestrator.extra-env "RAISE_FLOW_VALIDATION_ERRORS=False"
@@ -518,7 +520,7 @@ jobs:
             rm movai_service_version
           '
           echo "movai_user=ci" >> "$GITHUB_OUTPUT"
-          echo "movai_pwd=4Iva6UHAQq9DGITj" >> "$GITHUB_OUTPUT"
+          echo "movai_pwd=${MOVAI_PWD}" >> "$GITHUB_OUTPUT"
 
       - name: Remote - Firmware Patch
         shell: bash
