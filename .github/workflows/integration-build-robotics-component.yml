@@ -432,6 +432,8 @@ jobs:
         id: install
         shell: bash
         run: |
+          MOVAI_PWD="$(openssl rand -hex 16)"
+          echo "::add-mask::${MOVAI_PWD}"
           ssh ${{ steps.infra_outputs.outputs.ssh_connect_string }} -i ~/.ssh/ci_priv_key.pem -o StrictHostKeyChecking=no '
             set -e
 
@@ -471,7 +473,7 @@ jobs:
             chmod +x ./QuickStart_$(cat product/quickstart_version.txt).bash
             ./QuickStart_$(cat product/quickstart_version.txt).bash --apps $(cat product/service_version.txt) $CONFIG_FILE_NAME
             MOVAI_USER="ci"
-            MOVAI_PWD="4Iva6UHAQq9DGITj"
+            MOVAI_PWD="'"${MOVAI_PWD}"'"
             for robot in $(movai-cli robots list); do
               movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
             done
@@ -481,7 +483,7 @@ jobs:
             rm service_version.txt
           '
           echo "movai_user=ci" >> $GITHUB_OUTPUT
-          echo "movai_pwd=4Iva6UHAQq9DGITj" >> $GITHUB_OUTPUT
+          echo "movai_pwd=${MOVAI_PWD}" >> $GITHUB_OUTPUT
           echo "robot_name=ci_${{ inputs.component_name }}" >> $GITHUB_OUTPUT
 
 
