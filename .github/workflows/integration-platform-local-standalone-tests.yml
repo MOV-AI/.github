@@ -282,7 +282,8 @@ jobs:
           ./QuickStart_$(cat quickstart_version).bash --apps $(cat movai_service_version) $CONFIG_FILE_NAME
 
           MOVAI_USER="ci"
-          MOVAI_PWD="4Iva6UHAQq9DGITj"
+          MOVAI_PWD="$(openssl rand -hex 16)"
+          echo "::add-mask::${MOVAI_PWD}"
           for robot in $(movai-cli robots list); do
             movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
           done
