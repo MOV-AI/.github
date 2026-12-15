@@ -27,7 +27,7 @@ inputs:
   provision_infra_version:
     description: 'Provision infrastructure version'
     required: false
-    default: '2.2.0-3'
+    default: '2.2.1-2'
   provision_infra_env_repo:
     description: 'Provision infrastructure environment repository name'
     required: false
