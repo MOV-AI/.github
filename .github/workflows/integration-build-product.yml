@@ -1632,6 +1632,7 @@ jobs:
           ./QuickStart_$(cat quickstart_version).bash --apps $(cat movai_service_version) $CONFIG_FILE_NAME
           MOVAI_USER="ci"
           MOVAI_PWD="'"${MOVAI_PWD}"'"
+          install -d -m 700 ~/.movai-ci && (umask 077 && echo "${MOVAI_USER}:${MOVAI_PWD}" > ~/.movai-ci/credentials)  # admin login: cat ~/.movai-ci/credentials
           for robot in $(movai-cli robots list); do
             movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
           done
