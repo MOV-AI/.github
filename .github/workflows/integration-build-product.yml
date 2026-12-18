@@ -2403,6 +2403,32 @@ jobs:
           name: ${{ needs.Validate-boostrap-configs.outputs.pr_prefix }}raised_meta
           path: platform_configs
 
+      # A re-run of an old attempt reuses its raised version; if a newer run already released it, stop before overwriting its image tags.
+      - name: Check version is not already released
+        if: ${{ inputs.is_nightly_run == false && github.event_name != 'pull_request' }}
+        shell: bash
+        run: |
+          version=$(tr -d '[:space:]' < platform_configs/product.version)
+          if ! target=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$version" -q .target_commitish 2>&1); then
+            # Only a 404 means "not released"; fail closed on any other error.
+            if [[ "$target" == *"HTTP 404"* ]]; then
+              echo "Release $version does not exist yet."
+              exit 0
+            fi
+            echo "::error::Cannot check whether release $version exists: $target"
+            exit 1
+          fi
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$target" -q .status 2>/dev/null || echo unknown)
+          case "$status" in
+            identical|ahead) note="$GITHUB_SHA is already included in $version." ;;
+            unknown) note="Could not compare $GITHUB_SHA with $target; check manually, then start a new run from the branch head if needed." ;;
+            *) note="$GITHUB_SHA is NOT included in $version (compare: $status); start a new run from the branch head to release it." ;;
+          esac
+          echo "::error::Release $version already exists (target $target). This run's version was fixed when the run started and has since been released by another run. $note"
+          exit 1
+        env:
+          GH_TOKEN: ${{ secrets.gh_token }}
+
       - name: unstash manifest
         if: ${{ inputs.is_nightly_run == false && github.event_name != 'pull_request' }}
         uses: actions/download-artifact@v8
