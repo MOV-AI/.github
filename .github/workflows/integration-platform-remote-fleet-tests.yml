@@ -492,13 +492,14 @@ jobs:
         id: run_tests
         shell: bash
         run: |
+          MOVAI_USER="ci"
           MOVAI_PWD="$(openssl rand -hex 16)"
           echo "::add-mask::${MOVAI_PWD}"
           ssh ${{ needs.Fleet-Tests-Provisioning.outputs.ssh_connect_string }} -i ~/.ssh/aws_slave.pem -o StrictHostKeyChecking=no '
             set -e
             cd ${{ env.REMOTE_WORKSPACE_PATH }}/${{ steps.tests_setup.outputs.tests_dir }}
             export host_ip=${{ needs.Fleet-Tests-Provisioning.outputs.host_ip }}
-            export movai_user=ci
+            export movai_user="'"${MOVAI_USER}"'"
             export movai_pwd="'"${MOVAI_PWD}"'"
             export test_set=${{ steps.tests_setup.outputs.test_set }}
             install -d -m 700 ~/.movai-ci && (umask 077 && echo "${movai_user}:${movai_pwd}" > ~/.movai-ci/credentials)  # admin login: cat ~/.movai-ci/credentials
