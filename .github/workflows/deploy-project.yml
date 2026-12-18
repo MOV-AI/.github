@@ -26,6 +26,9 @@ on:
         default: "C050L85R6VC"
 
     secrets:
+      movai_pwd:
+        description: Password of the movai user on the lab robot
+        required: false
       auto_commit_pwd:
         required: true
       slack_token_id:
@@ -193,7 +196,8 @@ jobs:
           echo "./QuickStart_$(cat /tmp/quickstart_version.txt).bash --apps $service_version $CONFIG_FILE_NAME"
           echo -e "${{ secrets.host_pwd }}" | sudo -S -E ./QuickStart_$(cat /tmp/quickstart_version.txt).bash --apps $service_version $CONFIG_FILE_NAME
           MOVAI_USER="movai"
-          MOVAI_PWD="movai123"
+          MOVAI_PWD="${{ secrets.movai_pwd }}"
+          [ -n "$MOVAI_PWD" ] || { echo "secret movai_pwd is not set" >&2; exit 1; }
           movai-cli user ${{ inputs.robot_name }} "$MOVAI_USER" "$MOVAI_PWD"
           EOF
 

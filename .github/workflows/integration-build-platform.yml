@@ -331,7 +331,9 @@ jobs:
           ./QuickStart_$(cat quickstart_version).bash --apps $(cat movai_service_version) $CONFIG_FILE_NAME
 
           MOVAI_USER="ci"
-          MOVAI_PWD="4Iva6UHAQq9DGITj"
+          MOVAI_PWD="$(openssl rand -hex 16)"
+          echo "::add-mask::${MOVAI_PWD}"
+          install -d -m 700 ~/.movai-ci && (umask 077 && echo "${MOVAI_USER}:${MOVAI_PWD}" > ~/.movai-ci/credentials)  # admin login: cat ~/.movai-ci/credentials
           for robot in $(movai-cli robots list); do
             movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
           done
@@ -899,7 +901,9 @@ jobs:
           chmod +x ./QuickStart_$(cat quickstart_version).bash
           ./QuickStart_$(cat quickstart_version).bash --apps $(cat movai_service_version) $CONFIG_FILE_NAME
           MOVAI_USER="ci"
-          MOVAI_PWD="4Iva6UHAQq9DGITj"
+          MOVAI_PWD="$(openssl rand -hex 16)"
+          echo "::add-mask::${MOVAI_PWD}"
+          install -d -m 700 ~/.movai-ci && (umask 077 && echo "${MOVAI_USER}:${MOVAI_PWD}" > ~/.movai-ci/credentials)  # admin login: cat ~/.movai-ci/credentials
           for robot in $(movai-cli robots list); do
             movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
           done
@@ -1115,7 +1119,9 @@ jobs:
           chmod +x ./QuickStart_$(cat quickstart_version).bash
           ./QuickStart_$(cat quickstart_version).bash --apps $(cat movai_service_version) $CONFIG_FILE_NAME
           MOVAI_USER="ci"
-          MOVAI_PWD="4Iva6UHAQq9DGITj"
+          MOVAI_PWD="$(openssl rand -hex 16)"
+          echo "::add-mask::${MOVAI_PWD}"
+          install -d -m 700 ~/.movai-ci && (umask 077 && echo "${MOVAI_USER}:${MOVAI_PWD}" > ~/.movai-ci/credentials)  # admin login: cat ~/.movai-ci/credentials
           for robot in $(movai-cli robots list); do
             movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
           done
@@ -1893,7 +1899,9 @@ jobs:
           chmod +x ./QuickStart_$(cat quickstart_version).bash
           ./QuickStart_$(cat quickstart_version).bash --apps $(cat movai_service_version) $CONFIG_FILE_NAME
           MOVAI_USER="ci"
-          MOVAI_PWD="4Iva6UHAQq9DGITj"
+          MOVAI_PWD="$(openssl rand -hex 16)"
+          echo "::add-mask::${MOVAI_PWD}"
+          install -d -m 700 ~/.movai-ci && (umask 077 && echo "${MOVAI_USER}:${MOVAI_PWD}" > ~/.movai-ci/credentials)  # admin login: cat ~/.movai-ci/credentials
           for robot in $(movai-cli robots list); do
             movai-cli robots user "$robot" "$MOVAI_USER" "$MOVAI_PWD"
           done
