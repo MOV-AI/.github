@@ -98,6 +98,12 @@ on:
         required: false
         type: string
         default: "true"
+      wheel_packages:
+        required: false
+        type: string
+        default: 'all'
+        description: >-
+          Which Python wheels to build and publish to PyPI Experimental (and PyPI Integration on deploy): 'all' (every ROS package, i.e. directory with a package.xml, that has a setup.py) or a comma-separated list of directories with a setup.py, relative to the repository root, e.g. 'movai_task_manager,src/foo' (no package.xml needed); '' builds none.
 
     secrets:
       auto_commit_user:
@@ -328,50 +334,44 @@ jobs:
         export MOVAI_OUTPUT_DIR="$(pwd)/artifacts"
         mobros pack --workspace="$(pwd)" --mode ${{ matrix.build_mode }}
 
-    - name: Check for Python packages
-      id: check_setup
+    - name: List Python packages to build
+      id: wheel_list
       shell: bash
+      env:
+        WHEEL_PACKAGES: ${{ inputs.wheel_packages }}
       run: |
-        echo "Searching for Python packages with setup.py..."
-        # Find all directories with setup.py files (excluding .git and .github directories)
-        if find . -type f -name "setup.py" ! -path '*/.git/*' ! -path '*/.github/*' | grep -q .; then
-          echo "setup_found=true" >> "$GITHUB_OUTPUT"
-          echo "✓ Found setup.py file(s), will proceed with wheel building"
+        PACKAGES=""
+        if [ "$WHEEL_PACKAGES" = "all" ]; then
+          # Every ROS package (with a package.xml) that has a setup.py
+          for setup_file in $(find . -type f -name setup.py ! -path '*/.git/*' ! -path '*/.github/*'); do
+            pkg_dir=$(dirname "$setup_file")
+            [ -f "$pkg_dir/package.xml" ] && PACKAGES+="${pkg_dir#./} "
+          done
         else
-          echo "setup_found=false" >> "$GITHUB_OUTPUT"
-          echo "No setup.py files found, skipping wheel building"
+          for pkg_dir in ${WHEEL_PACKAGES//,/ }; do
+            if [ ! -f "$pkg_dir/setup.py" ]; then
+              echo "::error::wheel_packages entry '$pkg_dir' has no setup.py (paths are relative to the repository root)"
+              exit 1
+            fi
+            PACKAGES+="$pkg_dir "
+          done
         fi
 
+        echo "Python packages to build: ${PACKAGES:-<none>}"
+        echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
+
     - name: Build Python wheels
-      if: steps.check_setup.outputs.setup_found == 'true'
+      if: ${{ steps.wheel_list.outputs.packages != '' }}
       shell: bash
+      env:
+        PACKAGES: ${{ steps.wheel_list.outputs.packages }}
       run: |
         export _PYTHON_BUILD_WHEEL_PKG=1
-        find . -type f -name "setup.py" ! -path '*/.git/*' ! -path '*/.github/*' | while read -r setup_file; do
-          pkg_dir=$(dirname "$setup_file")
+        ARTIFACTS_DIR="$(pwd)/artifacts"
+
+        for pkg_dir in $PACKAGES; do
           echo "Building wheel for: $pkg_dir"
-
-          # Check if this is a ROS package (has package.xml)
-          if [ -f "$pkg_dir/package.xml" ]; then
-            echo "Building wheel for ROS package at: $pkg_dir"
-            cd "$pkg_dir"
-
-            # Build the wheel
-            python3 -m build --wheel --no-isolation 2>&1 | tee build.log
-
-            # Check if build was successful
-            if [ ${PIPESTATUS[0]} -eq 0 ]; then
-              if [ -d "dist" ]; then
-                mkdir -p "../artifacts"
-                cp dist/*.whl "../artifacts/" || echo "No wheels found in dist directory"
-                echo "Successfully built wheels for $pkg_dir"
-              fi
-            else
-              echo "Failed to build wheel for $pkg_dir"
-            fi
-
-            cd - > /dev/null
-          fi
+          (cd "$pkg_dir" && python3 -m build --wheel --no-isolation --outdir "$ARTIFACTS_DIR")
         done
 
     - name: Run Catkin tests

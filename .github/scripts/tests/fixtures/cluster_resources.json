@@ -1,0 +1,10 @@
+{"data":[
+ {"type":"node","node":"marvin","status":"online","maxmem":137438953472,"mem":10737418240,"maxcpu":24,"cpu":0.1},
+ {"type":"node","node":"kx-01","status":"online","maxmem":137438953472,"mem":42949672960,"maxcpu":32,"cpu":0.3},
+ {"type":"node","node":"kx-02","status":"online","maxmem":137438953472,"mem":5368709120,"maxcpu":32,"cpu":0.05},
+ {"type":"node","node":"bb-8","status":"offline","maxmem":68719476736,"maxcpu":16},
+ {"type":"storage","node":"kx-01","storage":"kx-data","status":"available"},
+ {"type":"qemu","node":"kx-01","vmid":101,"name":"sanity-platform-3-0-1-23-kx-01","status":"running","maxmem":53687091200,"mem":40802189312,"maxcpu":16},
+ {"type":"qemu","node":"kx-02","vmid":102,"name":"studio-111-project-4-0-0-9-kx-02","status":"running","maxmem":25769803776,"mem":1073741824,"maxcpu":8},
+ {"type":"qemu","node":"marvin","vmid":103,"name":"studio-99-project-4-0-0-9-marvin","status":"stopped","maxmem":25769803776,"mem":0,"maxcpu":8}
+]}

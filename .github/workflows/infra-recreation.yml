@@ -47,7 +47,7 @@ on:
 env:
   CI_INTEGRATION_SCRIPTS_VERSION: "4.1.0.3"
   PROVISION_INFRA_REPO: "devops-tf-bpg-runners"
-  PROVISION_INFRA_VERSION: "0.1.0-5"
+  PROVISION_INFRA_VERSION: "0.1.1-1" # bpg 0.125.1 + S3 state lock (DP-2208)
   PROVISION_ENV_CONF_REPO: "devops-tf-env-conf"
   PROVISION_ENV_CONF_VERSION: "0.2.2-9"
   PROVISION_POOL: "GithubRunners"
@@ -1999,7 +1999,7 @@ jobs:
         echo 'proxmox_ve_password="${{ secrets.proxmox_ve_password }}"' >> input.tfvars
         echo 'gh_access_token="${{ secrets.auto_commit_pwd }}"' >> input.tfvars
         echo 'gh_runner_labels=["metaplanner-runner-${{ matrix.node }}","metaplanner-runner"]' >> input.tfvars
-        echo 'cloud_init_packages=["python3-dev","build-essential"]'>>input.tfvars
+        echo 'cloud_init_packages=["python3-dev","build-essential","libssl-dev","pkg-config"]'>>input.tfvars
 
         echo "File args: $var_file_arg"
         echo "Input File args: $(cat input.tfvars)"

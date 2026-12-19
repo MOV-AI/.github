@@ -82,6 +82,16 @@ on:
           package matcher that matches nothing in the crate; a directory with
           no entry runs unfiltered.
 
+      registry:
+        required: false
+        type: string
+        default: ''
+        description: >
+          Container registry to log in to before the tests, e.g.
+          'registry.cloud.mov.ai', for tests that pull private images through
+          Testcontainers. Needs the registry_user and registry_password
+          secrets. Empty: no login.
+
       component_test_threads:
         required: false
         type: number
@@ -179,6 +189,10 @@ on:
     secrets:
       sonar_token:
         required: false
+      registry_user:
+        required: false
+      registry_password:
+        required: false
 
 permissions:
   contents: read
@@ -269,6 +283,15 @@ jobs:
           components: llvm-tools-preview
           cache-save-if: ${{ github.event_name == 'push' }}
           build-warnings: ${{ inputs.build_warnings }}
+
+      # Before both test passes: unit tests can start containers too. The post
+      # step logs out, so a self-hosted runner keeps no credentials.
+      - uses: docker/login-action@v4
+        if: inputs.registry != ''
+        with:
+          registry: ${{ inputs.registry }}
+          username: ${{ secrets.registry_user }}
+          password: ${{ secrets.registry_password }}
 
       # Prebuilt binaries. `cargo install` would compile each of these from
       # source on every run.
