@@ -57,6 +57,16 @@ on:
       slack_token_id:
         required: False
 env:
+  # RUN_STAGING_DIR: per-run folder on the NFS share mounted on every packer-runner, so jobs on
+  # different runners see the same ISO. Lifecycle:
+  #  1. Build moves the ISO here ("Prepare for deployment") when deploying (deploy=true, release=false)
+  #     or when run_iso_tests is on, and exports its path as outputs.staged_iso_path / outputs.file_name.
+  #  2. Test-ISO boots outputs.staged_iso_path in a headless VM.
+  #  3. Deploy-Images promotes the ISO from here to NFS_SERVER_PATH (deploy=true, release=false only),
+  #     then removes the folder.
+  #  4. Test-ISO removes the folder itself ("Remove staged ISO") in every other case: not deploying,
+  #     releasing, or Test-ISO failed (Deploy-Images is then skipped). Only deploy=true, release=false
+  #     with a passing Test-ISO keeps it, because step 3 still needs it.
   RUN_STAGING_DIR: "/media/nfs-share/devops-packer-img/${{ github.repository }}/${{ github.run_id}}/"
   NFS_SERVER_PATH: "/media/nas-mary/template/iso/baremetal"
   NAS_URL: "https://s3.lis.mov.ai:8443/"
@@ -241,9 +251,9 @@ jobs:
             output/**
             *.log
 
-      # Deploy-Images removes the staging dir when deploying; otherwise nothing would, and the ISO is ~7GB
+      # Keep the ISO only when Deploy-Images will promote it from the staging dir (see the RUN_STAGING_DIR notes above); it is ~7GB
       - name: Remove staged ISO
-        if: ${{ always() && inputs.run_iso_tests == true && inputs.deploy != 'true' }}
+        if: ${{ always() && inputs.run_iso_tests == true && !(inputs.deploy == 'true' && inputs.release == 'false' && success()) }}
         run: rm -rf "$RUN_STAGING_DIR"
 
   Create-Release:
