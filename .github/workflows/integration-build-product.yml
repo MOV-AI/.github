@@ -571,6 +571,17 @@ jobs:
           echo "public ip: $(curl ipinfo.io/ip)"
           echo "private ip: $(hostname -I | awk '{print $1}')"
 
+      - name: Reset movai-service on the runner
+        shell: bash
+        run: |
+          sudo apt-mark unhold movai-service || true
+          sudo apt-mark unhold movai-cli || true
+          timeout 30 movai-cli remove --all || true
+          # The runner is shared: purge (removes /etc/movai) so no state of another movai-service version is
+          # left, e.g. a 4.10 CA whose key 4.1.x cannot find. Run before the image steps: the purge also
+          # deletes MOV.AI docker images, including the ones those steps pull and tag for this job.
+          sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service || true
+
       - name: unstash raised_meta
         uses: actions/download-artifact@v4
         with:
@@ -626,13 +637,6 @@ jobs:
       - name: Installation
         shell: bash
         run: |
-          sudo apt-mark unhold movai-service || true
-          sudo apt-mark unhold movai-cli || true
-          timeout 30 movai-cli remove --all || true
-          # The runner is shared: purge (removes /etc/movai) so no state of another movai-service version is
-          # left, e.g. a 4.10 CA whose key 4.1.x cannot find. QuickStart installs the version this product needs.
-          sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service || true
-
           mkdir -p artifacts
           cp *.json artifacts/
           CONFIG_FILE_NAME=${{ inputs.product_name }}-${{ matrix.distro }}.json
@@ -1082,6 +1086,18 @@ jobs:
           python3 -m pip install --upgrade pyOpenSSL cryptography
           python3 -m pip install integration-pipeline==$CI_INTEGRATION_SCRIPTS_VERSION --ignore-installed
 
+      - name: Reset movai-service on the runner
+        if: ${{ needs.Build-Simulator.outputs.skip_simulator == 'false' && inputs.with_simulation == 'true' }}
+        shell: bash
+        run: |
+          sudo apt-mark unhold movai-service || true
+          sudo apt-mark unhold movai-cli || true
+          timeout 30 movai-cli remove --all || true
+          # The runner is shared: purge (removes /etc/movai) so no state of another movai-service version is
+          # left, e.g. a 4.10 CA whose key 4.1.x cannot find. Run before the image steps: the purge also
+          # deletes MOV.AI docker images, including the ones those steps pull and tag for this job.
+          sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service || true
+
       - name: unstash raised_meta
         if: ${{ needs.Build-Simulator.outputs.skip_simulator == 'false' && inputs.with_simulation == 'true' }}
         uses: actions/download-artifact@v4
@@ -1161,13 +1177,6 @@ jobs:
         if: ${{ needs.Build-Simulator.outputs.skip_simulator == 'false' && inputs.with_simulation == 'true' }}
         shell: bash
         run: |
-          sudo apt-mark unhold movai-service || true
-          sudo apt-mark unhold movai-cli || true
-          timeout 30 movai-cli remove --all || true
-          # The runner is shared: purge (removes /etc/movai) so no state of another movai-service version is
-          # left, e.g. a 4.10 CA whose key 4.1.x cannot find. QuickStart installs the version this product needs.
-          sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service || true
-
           mkdir -p artifacts
           cp *.json artifacts/
           CONFIG_FILE_NAME="standalone-${{ inputs.product_name }}-simulator-${{ matrix.distro }}.json"
