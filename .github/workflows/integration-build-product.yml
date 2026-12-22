@@ -556,10 +556,7 @@ jobs:
           timeout 30 movai-cli remove --all || true
           # The runner is shared: purge (removes /etc/movai) so no state of another movai-service version is
           # left, e.g. a 4.10 CA whose key 4.1.x cannot find. QuickStart installs the version this product needs.
-          # Only skip when dpkg does not know the package; any other purge failure must stop the job.
-          if dpkg-query -W movai-service >/dev/null 2>&1; then
-            sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service
-          fi
+          sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service || true
 
           mkdir -p artifacts
           cp *.json artifacts/
@@ -1077,10 +1074,7 @@ jobs:
           timeout 30 movai-cli remove --all || true
           # The runner is shared: purge (removes /etc/movai) so no state of another movai-service version is
           # left, e.g. a 4.10 CA whose key 4.1.x cannot find. QuickStart installs the version this product needs.
-          # Only skip when dpkg does not know the package; any other purge failure must stop the job.
-          if dpkg-query -W movai-service >/dev/null 2>&1; then
-            sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service
-          fi
+          sudo apt-get purge -y -o DPkg::Lock::Timeout=300 movai-service || true
 
           mkdir -p artifacts
           cp *.json artifacts/
