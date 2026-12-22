@@ -67,6 +67,7 @@ jobs:
       current_version: ${{ steps.raise.outputs.current_version }}
       raised_version: ${{ steps.raise.outputs.raised_version }}
       file_name: ${{ steps.prepare_deploy.outputs.file_name }}
+      staged_iso_path: ${{ steps.prepare_deploy.outputs.staged_iso_path }}
     runs-on: packer-runner
     steps:
       - uses: rtCamp/action-cleanup@master
@@ -158,8 +159,9 @@ jobs:
           mv offline_install_artifacts/* .
           make
 
+      # also needed by Test-ISO, which runs on another runner and reads the ISO from the shared staging dir
       - name: Prepare for deployment
-        if: ${{ inputs.deploy == 'true' && inputs.release == 'false' }}
+        if: ${{ (inputs.deploy == 'true' && inputs.release == 'false') || inputs.run_iso_tests == true }}
         id: prepare_deploy
         run: |
           generated_file_name=${{ inputs.PRODUCT_NAME }}_${{ steps.raise.outputs.raised_version }}_offline_install.iso
@@ -167,6 +169,7 @@ jobs:
           mkdir -p $RUN_STAGING_DIR
           mv "staging/${{ inputs.OS_NAME }}/movai-os-${{ steps.raise.outputs.raised_version }}-${{ inputs.OS_NAME }}.iso" "$RUN_STAGING_DIR/$generated_file_name"
           echo "file_name=$generated_file_name" >> $GITHUB_OUTPUT
+          echo "staged_iso_path=$RUN_STAGING_DIR/$generated_file_name" >> $GITHUB_OUTPUT
 
       - name: Clean up
         if: always()
@@ -237,6 +240,11 @@ jobs:
           path: |
             output/**
             *.log
+
+      # Deploy-Images removes the staging dir when deploying; otherwise nothing would, and the ISO is ~7GB
+      - name: Remove staged ISO
+        if: ${{ always() && inputs.run_iso_tests == true && inputs.deploy != 'true' }}
+        run: rm -rf "$RUN_STAGING_DIR"
 
   Create-Release:
     runs-on: ubuntu-latest
