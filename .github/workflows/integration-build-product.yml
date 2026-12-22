@@ -883,6 +883,9 @@ jobs:
           sudo apt-mark unhold movai-service || true
           sudo apt-mark unhold movai-cli || true
           timeout 30 movai-cli remove --all || true
+          # The runner is shared: a CA left by another movai-service version can lack the key this one reads
+          # (4.10 keeps it as ca_private_key.pem). movai-service creates a new CA when none exists.
+          sudo rm -rf /etc/movai/.certs || true
 
           mkdir -p artifacts
           cp *.json artifacts/
@@ -1397,6 +1400,9 @@ jobs:
           sudo apt-mark unhold movai-service || true
           sudo apt-mark unhold movai-cli || true
           timeout 30 movai-cli remove --all || true
+          # The runner is shared: a CA left by another movai-service version can lack the key this one reads
+          # (4.10 keeps it as ca_private_key.pem). movai-service creates a new CA when none exists.
+          sudo rm -rf /etc/movai/.certs || true
 
           mkdir -p artifacts
           cp *.json artifacts/
