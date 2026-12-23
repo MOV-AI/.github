@@ -138,6 +138,9 @@ on:
         required: false
 
     outputs:
+      commit_hash:
+        description: "Commit of the product repository that was built and tested: the commit Validate-boostrap-configs checked out (for a nightly run, the tip of nightly_run_branch at that time), which every later job checks out. Empty when Validate-boostrap-configs did not run"
+        value: ${{ jobs.Validate-boostrap-configs.outputs.commit_hash }}
       init_version:
         description: "Version of the product before built"
         value: ${{ jobs.Validate-boostrap-configs.outputs.init_version || 'not executed' }}
