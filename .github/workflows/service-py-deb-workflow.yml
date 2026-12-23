@@ -801,12 +801,18 @@ jobs:
           git config --global user.name ${{ secrets.auto_commit_user }}
           git config --global user.email ${{ secrets.auto_commit_mail }}
           git config --global --add safe.directory "$(pwd)"
-          title="Release of ${{ needs.Post-Build.outputs.package_version }}"
+          version="${{ needs.Post-Build.outputs.package_version }}"
+          # The highest released version below this one. GitHub and git describe cannot find it: the version bump
+          # reaches the branch through a bypass PR, so the tagged commits are not in the history of the branch.
+          previous_version=$({ gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name'; echo "$version"; } \
+            | sort -Vu | awk -v v="$version" '$0 == v { print p } { p = $0 }')
+          echo "Release notes start from: ${previous_version:-GitHub default}"
+          title="Release of $version"
           gh release create -p -t "$title" \
-          -n "Release notes of version ${{ needs.Post-Build.outputs.package_version }}" \
+          -n "Release notes of version $version" \
           --target "${{ needs.Post-Build.outputs.commit_id }}" \
-          --generate-notes \
-           ${{ needs.Post-Build.outputs.package_version }}
+          --generate-notes ${previous_version:+--notes-start-tag "$previous_version"} \
+          "$version"
 
           # add all files in the artifacts folder
           for asset in dist/*; do

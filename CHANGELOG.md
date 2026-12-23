@@ -3,6 +3,21 @@
 
 All notable changes to this repository will be documented in this file.
 
+## [v3] - 2026-12-23
+### Added
+- N/A
+
+### Changed
+- N/A
+
+### Fixed
+- `service-py-deb-workflow.yml`: the generated release notes start from the previous released version. GitHub often compared with a much older tag, so the notes listed pull requests of earlier releases again.
+
+### Removed
+- N/A
+
+---
+
 ## [v3] - 2026-12-09
 ### Added
 - `rust-test-workflow.yml`: `registry` input and `registry_user` / `registry_password` secrets. When `registry` is set, the `rust` job logs in to it before the tests, so Testcontainers can pull private images (MPP-429).
