@@ -629,7 +629,7 @@ jobs:
 
             # Install the project ROS 2 packages in ros2-workspace, not in ros1-workspace (DP-2209).
             # The list comes from "Remote - Check and list project ROS packages".
-            ROS2_PKGS=$(tr "\n" " " < "${{ env.CI_INTEGRATION_EXECUTION_FOLDER }}/ros2_packages/packages.apt" | xargs)
+            ROS2_PKGS=$(tr "\n" " " < ros2_packages/packages.apt | xargs)
             ROS2_CONTAINERS=$(docker ps --format "{{.Names}}" --filter "name=^ros2-workspace-")
             if [ -z "$ROS2_PKGS" ]; then
               echo "The project has no ROS 2 packages to install."
