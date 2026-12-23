@@ -411,7 +411,7 @@ jobs:
               check_ros_package_placement \
               --manifest_file product-manifest.yaml
 
-            mkdir -p "${{ env.CI_INTEGRATION_EXECUTION_FOLDER }}/ros2_packages"
+            # No mkdir here: temp is owned by root. docker creates the missing ros2_packages folder.
             docker run --rm -u root --entrypoint integration-pipeline \
               -v "${{ env.CI_INTEGRATION_EXECUTION_FOLDER }}":"${{ env.CI_INTEGRATION_CONTAINER_WORKSPACE }}" \
               -v "${{ env.CI_INTEGRATION_EXECUTION_FOLDER }}/ros2_packages":/tmp/ci \
