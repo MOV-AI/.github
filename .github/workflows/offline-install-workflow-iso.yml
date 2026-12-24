@@ -330,8 +330,9 @@ jobs:
         id: compute_nfs_folder
         run: |
           # test if inputs.manual_request is set
-          if [ "${{ inputs.manual_request }}" == "true" || "${{ inputs.manual_request }}" == "True" ]; then
-            NFS_SERVER_DEPLOY_PATH=$NFS_SERVER_PATH/${{ inputs.PRODUCT_NAME }}_${{ inputs.PRODUCT_VERSION }}_${{ needs.Build.outputs.current_version }}
+          if [ "${{ inputs.manual_request }}" == "true" ] || [ "${{ inputs.manual_request }}" == "True" ]; then
+            # same version as the ISO file and the Slack message
+            NFS_SERVER_DEPLOY_PATH=$NFS_SERVER_PATH/${{ inputs.PRODUCT_NAME }}_${{ inputs.PRODUCT_VERSION }}_${{ needs.Build.outputs.raised_version }}
           else
             NFS_SERVER_DEPLOY_PATH=$NFS_SERVER_PATH
           fi
@@ -352,7 +353,8 @@ jobs:
         env:
           NFS_SERVER_DEPLOY_PATH: ${{ steps.compute_nfs_folder.outputs.NFS_SERVER_DEPLOY_PATH }}
         run: |
-          deploy_msg="Image copied to NFS server to $NAS_URL with path $NFS_SERVER_DEPLOY_PATH"
+          # people browse the NAS, where the runners' /media/nas-mary mount is /mary
+          deploy_msg="Image copied to $NAS_URL with path /mary${NFS_SERVER_DEPLOY_PATH#/media/nas-mary}"
           if [ "${{ inputs.manual_request }}" == "true" ] || [ "${{ inputs.manual_request }}" == "True" ]; then
             MESSAGE=":arrow_forward: New version ${{ needs.Build.outputs.raised_version }} of ${{ inputs.PRODUCT_NAME }}:${{ inputs.PRODUCT_VERSION}} image available :sunny:. Details: ${deploy_msg}"
             MESSAGE_ERR=":x: Build of version ${{ needs.Build.outputs.raised_version }} of ${{ inputs.PRODUCT_NAME }}:${{ inputs.PRODUCT_VERSION}} is unstable :rain_cloud: Details: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
