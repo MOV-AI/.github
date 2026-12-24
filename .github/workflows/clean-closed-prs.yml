@@ -81,8 +81,8 @@ jobs:
             img_path="$ns/${{ inputs.product_name }}-${{ matrix.distro }}"
             tags=$(skopeo list-tags "docker://${{ matrix.registry }}/$img_path" | awk -F '"' '{print $2}')
             for tag in $tags; do
-              # if pr number in tag
-              if [[ $tag == *"$TAG"* ]]; then
+              # Whole PR number only: closing PR 27 must not delete the pr274 images.
+              if [[ $tag =~ ${TAG}([^0-9]|$) ]]; then
                 echo Deleting image "docker://${{ matrix.registry }}/$img_path:$tag"
                 skopeo delete "docker://${{ matrix.registry }}/$img_path:$tag"
                 sleep 0.1
