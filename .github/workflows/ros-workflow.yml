@@ -720,11 +720,14 @@ jobs:
       run: |
         commit_hash=$(git log --format="%H" -n 1)
         product_version="${{ steps.vars-after-raise.outputs.ros_pkg_version }}"
-        previous_version_option=""
-        if gh release view "$product_version" &>/dev/null; then
-          previous_version_option="--notes-start-tag $product_version"
-        fi
-        gh release create -p --generate-notes $previous_version_option --target "$commit_hash" -t "Release of $product_version" "$product_version"
+        # The highest released version below this one. GitHub cannot find it by itself: the version bump reaches
+        # the branch through a bypass PR, so the tagged commits are often not in the history of the branch.
+        release_tags=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[] | select(.draft | not) | .tag_name')
+        previous_version=$(printf '%s\n' "$release_tags" "$product_version" \
+          | grep -E '^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$' | sort -Vu \
+          | awk -v v="$product_version" '$0 == v { print p } { p = $0 }')
+        echo "Release notes start from: ${previous_version:-GitHub default}"
+        gh release create -p --generate-notes ${previous_version:+--notes-start-tag "$previous_version"} --target "$commit_hash" -t "Release of $product_version" "$product_version"
         # add all files in the artifacts folder
         find artifacts -type f -exec gh release upload "$product_version" {} \;
       env:
