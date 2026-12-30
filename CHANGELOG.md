@@ -3,6 +3,21 @@
 
 All notable changes to this repository will be documented in this file.
 
+## [v3] - 2026-12-30
+### Added
+- N/A
+
+### Changed
+- N/A
+
+### Fixed
+- `ros-workflow.yml`: the generated release notes start from the highest released version below the new one. GitHub often compared with a much older tag, so the notes listed pull requests of earlier releases again (DP-2112).
+
+### Removed
+- N/A
+
+---
+
 ## [v3] - 2026-12-09
 ### Added
 - `rust-test-workflow.yml`: `registry` input and `registry_user` / `registry_password` secrets. When `registry` is set, the `rust` job logs in to it before the tests, so Testcontainers can pull private images (MPP-429).
